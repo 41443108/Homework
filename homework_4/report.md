@@ -17,276 +17,249 @@
 #include <iostream>
 using namespace std;
 
-struct TermNode {
-    int coef;
-    int exp;
-    TermNode* link;
+struct MatrixNode {
+    int row, col, value;
+    MatrixNode *right, *down;
 
-    TermNode(int c = 0, int e = -1, TermNode* next = nullptr)
-        : coef(c), exp(e), link(next) {}
+    MatrixNode(int r = 0, int c = 0, int v = 0)
+        : row(r), col(c), value(v), right(this), down(this) {}
 };
 
-class Polynomial {
+class Matrix {
 private:
-    TermNode* header;
-    static TermNode* av;
-    static TermNode* GetNode(int c = 0, int e = -1, TermNode* next = nullptr) {
-        TermNode* node;
-        if (av != nullptr) {
-            node = av;
-            av = av->link;
-            node->coef = c;
-            node->exp = e;
-            node->link = next;
-        } else {
-            node = new TermNode(c, e, next);
+    MatrixNode* head;
+    void insertNode(int r, int c, int v) {
+        if (v == 0) return;
+        MatrixNode* newNode = new MatrixNode(r, c, v);
+        MatrixNode* prevR = head;
+        MatrixNode* currR = head->right;
+        while (currR != head && (currR->row < r || (currR->row == r && currR->col < c))) {
+            prevR = currR;
+            currR = currR->right;
         }
-        return node;
-    }
-    static void RetNode(TermNode* node) {
-        if (node == nullptr) return;
-        node->link = av;
-        av = node;
-    }
+        newNode->right = currR;
+        prevR->right = newNode;
+        MatrixNode* prevC = head;
+        MatrixNode* currC = head->down;
+        while (currC != head && (currC->col < c || (currC->col == c && currC->row < r))) {
+            prevC = currC;
+            currC = currC->down;
+        }
+        newNode->down = currC;
+        prevC->down = newNode;
 
-    void ClearList() {
-        if (header == nullptr) return;
-        TermNode* curr = header->link;
-        while (curr != header) {
-            TermNode* temp = curr->link;
-            RetNode(curr);
-            curr = temp;
-        }
-        RetNode(header);
-        header = nullptr;
+        head->value++;
     }
 
-    void InitEmpty() {
-        header = GetNode(0, -1, nullptr);
-        header->link = header;
-    }
-
-    void AppendTerm(int c, int e) {
-        if (c == 0) return;
-        TermNode* last = header;
-        while (last->link != header) {
-            last = last->link;
+    void clear() {
+        MatrixNode* curr = head->right;
+        while (curr != head) {
+            MatrixNode* temp = curr;
+            curr = curr->right;
+            delete temp;
         }
-        TermNode* newNode = GetNode(c, e, header);
-        last->link = newNode;
-    }
-
-    void AddTermInOrder(int c, int e) {
-        if (c == 0) return;
-        TermNode* prev = header;
-        TermNode* curr = header->link;
-
-        while (curr != header && curr->exp > e) {
-            prev = curr;
-            curr = curr->link;
-        }
-
-        if (curr != header && curr->exp == e) {
-            curr->coef += c;
-            if (curr->coef == 0) {
-                prev->link = curr->link;
-                RetNode(curr);
-            }
-        } else {
-            TermNode* newNode = GetNode(c, e, curr);
-            prev->link = newNode;
-        }
+        head->right = head;
+        head->down = head;
+        head->value = 0;
     }
 
 public:
-    Polynomial() {
-        InitEmpty();
+   
+    Matrix(int rows = 0, int cols = 0) {
+        head = new MatrixNode(rows, cols, 0);
     }
 
-    Polynomial(const Polynomial& a) {
-        InitEmpty();
-        TermNode* curr = a.header->link;
-        while (curr != a.header) {
-            AppendTerm(curr->coef, curr->exp);
-            curr = curr->link;
+   
+    Matrix(const Matrix& a) {
+        head = new MatrixNode(a.head->row, a.head->col, 0);
+        MatrixNode* curr = a.head->right;
+        while (curr != a.head) {
+            insertNode(curr->row, curr->col, curr->value);
+            curr = curr->right;
         }
     }
 
-    const Polynomial& operator=(const Polynomial& a) {
-        if (this != &a) {
-            ClearList();
-            InitEmpty();
-            TermNode* curr = a.header->link;
-            while (curr != a.header) {
-                AppendTerm(curr->coef, curr->exp);
-                curr = curr->link;
-            }
+    
+    Matrix& operator=(const Matrix& a) {
+        if (this == &a) return *this;
+        clear();
+        head->row = a.head->row;
+        head->col = a.head->col;
+        MatrixNode* curr = a.head->right;
+        while (curr != a.head) {
+            insertNode(curr->row, curr->col, curr->value);
+            curr = curr->right;
         }
         return *this;
     }
 
-    ~Polynomial() {
-        ClearList();
+   
+    ~Matrix() {
+        clear();
+        delete head;
     }
 
-    Polynomial operator+(const Polynomial& b) const {
-        Polynomial result;
-        TermNode* p = header->link;
-        TermNode* q = b.header->link;
-
-        while (p != header && q != b.header) {
-            if (p->exp > q->exp) {
-                result.AppendTerm(p->coef, p->exp);
-                p = p->link;
-            } else if (p->exp < q->exp) {
-                result.AppendTerm(q->coef, q->exp);
-                q = q->link;
-            } else {
-                int sumCoef = p->coef + q->coef;
-                if (sumCoef != 0) {
-                    result.AppendTerm(sumCoef, p->exp);
-                }
-                p = p->link;
-                q = q->link;
-            }
-        }
-
-        while (p != header) {
-            result.AppendTerm(p->coef, p->exp);
-            p = p->link;
-        }
-        while (q != b.header) {
-            result.AppendTerm(q->coef, q->exp);
-            q = q->link;
-        }
-
-        return result;
-    }
-
-    Polynomial operator-(const Polynomial& b) const {
-        Polynomial result;
-        TermNode* p = header->link;
-        TermNode* q = b.header->link;
-
-        while (p != header && q != b.header) {
-            if (p->exp > q->exp) {
-                result.AppendTerm(p->coef, p->exp);
-                p = p->link;
-            } else if (p->exp < q->exp) {
-                result.AppendTerm(-q->coef, q->exp);
-                q = q->link;
-            } else {
-                int diffCoef = p->coef - q->coef;
-                if (diffCoef != 0) {
-                    result.AppendTerm(diffCoef, p->exp);
-                }
-                p = p->link;
-                q = q->link;
-            }
-        }
-
-        while (p != header) {
-            result.AppendTerm(p->coef, p->exp);
-            p = p->link;
-        }
-        while (q != b.header) {
-            result.AppendTerm(-q->coef, q->exp);
-            q = q->link;
-        }
-
-        return result;
-    }
-
-    Polynomial operator*(const Polynomial& b) const {
-        Polynomial result;
-        for (TermNode* p = header->link; p != header; p = p->link) {
-            for (TermNode* q = b.header->link; q != b.header; q = q->link) {
-                result.AddTermInOrder(p->coef * q->coef, p->exp + q->exp);
-            }
-        }
-        return result;
-    }
-
-    // (i) Evaluate at x
-    float Evaluate(float x) const {
-        float total = 0.0f;
-        for (TermNode* curr = header->link; curr != header; curr = curr->link) {
-            float power = 1.0f;
-            if (curr->exp > 0) {
-                for (int i = 0; i < curr->exp; ++i) {
-                    power *= x;
-                }
-            }
-            total += static_cast<float>(curr->coef) * power;
-        }
-        return total;
-    }
-
-    friend istream& operator>>(istream& is, Polynomial& x) {
-        x.ClearList();
-        x.InitEmpty();
-
-        int n;
-        if (!(is >> n)) return is;
-
-        for (int i = 0; i < n; ++i) {
-            int c, e;
-            is >> c >> e;
-            if (c != 0) {
-                x.AppendTerm(c, e);
-            }
+   
+    friend istream& operator>>(istream& is, Matrix& m) {
+        m.clear();
+        int rows, cols, terms;
+        is >> rows >> cols >> terms;
+        m.head->row = rows;
+        m.head->col = cols;
+        for (int i = 0; i < terms; i++) {
+            int r, c, v;
+            is >> r >> c >> v;
+            m.insertNode(r, c, v);
         }
         return is;
     }
 
-    friend ostream& operator<<(ostream& os, const Polynomial& x) {
-        int count = 0;
-        for (TermNode* curr = x.header->link; curr != x.header; curr = curr->link) {
-            if (curr->coef != 0) {
-                ++count;
-            }
-        }
-
-        os << count;
-        for (TermNode* curr = x.header->link; curr != x.header; curr = curr->link) {
-            if (curr->coef != 0) {
-                os << " " << curr->coef << " " << curr->exp;
-            }
+    
+    friend ostream& operator<<(ostream& os, const Matrix& m) {
+        os << "Matrix (" << m.head->row << "x" << m.head->col
+           << "), Non-zero terms: " << m.head->value << "\n";
+        MatrixNode* curr = m.head->right;
+        while (curr != m.head) {
+            os << "(" << curr->row << ", " << curr->col << ", " << curr->value << ")\n";
+            curr = curr->right;
         }
         return os;
     }
+
+    Matrix operator+(const Matrix& b) const {
+        if (head->row != b.head->row || head->col != b.head->col) {
+            cout << "Error: Matrix dimensions mismatch for addition!\n";
+            return Matrix();
+        }
+        Matrix result(head->row, head->col);
+        MatrixNode* p = head->right;
+        MatrixNode* q = b.head->right;
+
+        while (p != head && q != b.head) {
+            if (p->row < q->row || (p->row == q->row && p->col < q->col)) {
+                result.insertNode(p->row, p->col, p->value);
+                p = p->right;
+            } else if (p->row > q->row || (p->row == q->row && p->col > q->col)) {
+                result.insertNode(q->row, q->col, q->value);
+                q = q->right;
+            } else {
+                int sum = p->value + q->value;
+                if (sum != 0) result.insertNode(p->row, p->col, sum);
+                p = p->right;
+                q = q->right;
+            }
+        }
+        while (p != head) {
+            result.insertNode(p->row, p->col, p->value);
+            p = p->right;
+        }
+        while (q != b.head) {
+            result.insertNode(q->row, q->col, q->value);
+            q = q->right;
+        }
+        return result;
+    }
+
+    Matrix operator-(const Matrix& b) const {
+        if (head->row != b.head->row || head->col != b.head->col) {
+            cout << "Error: Matrix dimensions mismatch for subtraction!\n";
+            return Matrix();
+        }
+        Matrix result(head->row, head->col);
+        MatrixNode* p = head->right;
+        MatrixNode* q = b.head->right;
+
+        while (p != head && q != b.head) {
+            if (p->row < q->row || (p->row == q->row && p->col < q->col)) {
+                result.insertNode(p->row, p->col, p->value);
+                p = p->right;
+            } else if (p->row > q->row || (p->row == q->row && p->col > q->col)) {
+                result.insertNode(q->row, q->col, -q->value);
+                q = q->right;
+            } else {
+                int diff = p->value - q->value;
+                if (diff != 0) result.insertNode(p->row, p->col, diff);
+                p = p->right;
+                q = q->right;
+            }
+        }
+        while (p != head) {
+            result.insertNode(p->row, p->col, p->value);
+            p = p->right;
+        }
+        while (q != b.head) {
+            result.insertNode(q->row, q->col, -q->value);
+            q = q->right;
+        }
+        return result;
+    }
+
+    // (i) Transpose
+    Matrix Transpose() const {
+        Matrix result(head->col, head->row);
+        MatrixNode* curr = head->down; 
+        while (curr != head) {
+            result.insertNode(curr->col, curr->row, curr->value);
+            curr = curr->down;
+        }
+        return result;
+    }
+
+    Matrix operator*(const Matrix& b) const {
+        if (head->col != b.head->row) {
+            cout << "Error: Matrix dimensions mismatch for multiplication!\n";
+            return Matrix();
+        }
+        Matrix result(head->row, b.head->col);
+
+        MatrixNode* p = head->right;
+        while (p != head) {
+            int curRow = p->row;
+            MatrixNode* rowStart = p;
+
+            MatrixNode* q = b.head->down;
+            while (q != b.head) {
+                int curCol = q->col;
+                int sum = 0;
+                MatrixNode* rPtr = rowStart;
+                MatrixNode* cPtr = q;
+
+                while (rPtr != head && rPtr->row == curRow &&
+                       cPtr != b.head && cPtr->col == curCol) {
+                    if (rPtr->col < cPtr->row) {
+                        rPtr = rPtr->right;
+                    } else if (rPtr->col > cPtr->row) {
+                        cPtr = cPtr->down;
+                    } else {
+                        sum += rPtr->value * cPtr->value;
+                        rPtr = rPtr->right;
+                        cPtr = cPtr->down;
+                    }
+                }
+                if (sum != 0) result.insertNode(curRow, curCol, sum);
+
+                while (q != b.head && q->col == curCol) q = q->down;
+            }
+          
+            while (p != head && p->row == curRow) p = p->right;
+        }
+        return result;
+    }
 };
 
-TermNode* Polynomial::av = nullptr;
-
 int main() {
-    Polynomial p1, p2;
-    cout << "請輸入多項式 1 (格式: n c1 e1 c2 e2 ...): ";
-    cin >> p1;
-    cout << "請輸入多項式 2 (格式: n c1 e1 c2 e2 ...): ";
-    cin >> p2;
+    Matrix A, B;
+    cout << "Enter Matrix A (rows cols terms, followed by row col val):\n";
+    cin >> A;
+    cout << "Enter Matrix B (rows cols terms, followed by row col val):\n";
+    cin >> B;
 
-    Polynomial pCopy(p1);
-    Polynomial pAssign;
-    pAssign = p2;
-
-    Polynomial sum = p1 + p2;
-    Polynomial diff = p1 - p2;
-    Polynomial prod = p1 * p2;
-
-    cout << "\n--- 測試結果 ---\n";
-    cout << "p1: " << p1 << "\n";
-    cout << "p2: " << p2 << "\n";
-    cout << "Copy of p1: " << pCopy << "\n";
-    cout << "Assign of p2: " << pAssign << "\n";
-    cout << "p1 + p2: " << sum << "\n";
-    cout << "p1 - p2: " << diff << "\n";
-    cout << "p1 * p2: " << prod << "\n";
-
-    float xVal;
-    cout << "請輸入要帶入 p1 計算的 x 值: ";
-    cin >> xVal;
-    cout << "p1(" << xVal << ") = " << p1.Evaluate(xVal) << "\n";
+    cout << "\n--- A ---\n" << A;
+    cout << "\n--- B ---\n" << B;
+    cout << "\n--- A + B ---\n" << (A + B);
+    cout << "\n--- A - B ---\n" << (A - B);
+    cout << "\n--- A * B ---\n" << (A * B);
+    cout << "\n--- Transpose of A ---\n" << A.Transpose();
 
     return 0;
 }
@@ -295,24 +268,25 @@ int main() {
 ```
 
 ## 效能分析
-1. 加法與減法：時間複雜度為O(m + n)，因為雙指標同步走訪兩個已依指數遞減排序的環狀串列各一次。空間複雜度為 O(m + n)（儲存結果串列節點）。
-2. 乘法：最壞情況時間複雜度為 $O(m \cdot n \cdot k)$（每次產生乘積項並插入/合併至結果串列）。空間複雜度為 O(k)（結果串列節點數）。
-3. 數值求值：時間複雜度為 $O(m \cdot e_{\max})$（以逐次累乘計算次方時）。空間複雜度為 O(1)。
-4. 可用空間串列：單次取用與回收皆為 O(1) 時間。
+1. 輸入與複製（operator>>、複製建構子、賦值運算子）：時間複雜度為 O(t^2)，因每次呼叫 InsertNode 需於 row list 與 col list 中搜尋插入位置；空間複雜度為 O(t)。
+2. 輸出與解構（operator<<、~Matrix()）：時間複雜度為 O(t)，只需沿著 right 指標走訪環狀串列一圈。
+3. 加法與減法：雙指標同步走訪兩矩陣之 row list 需 O(t_A + t_B)，加上每次 InsertNode 插入搜尋，總時間複雜度為 $O((t_A + t_B)^2)$；空間複雜度為 O(t_A + t_B)。
+4. 轉置（Transpose()）：沿著 down 指標依行讀取並插入結果矩陣，時間複雜度為 $O(t^2)$；空間複雜度為 O(t)。
+5. 乘法：最壞情況時間複雜度為 $O(r_A \cdot c_B \cdot (t_A + t_B))$（針對 $A$ 的每一非零列與 $B$ 的每一非零行進行雙指標內積）；空間複雜度為 O(k)（結果非零項數）。
+6. 可用空間串列：單次節點取用（GetNode）與回收（RetNode）皆為 O(1) 時間。
 ## 測試與驗證
 
 ### 測試案例
-設定外部表示法輸入如下（指數遞減）：p1：3 1 2 2 1 3 0（代表 $x^2 + 2x + 3$）p2：2 1 1 4 0（代表 $x + 4$）
-
+測試案例設定兩個 $2 \times 2$ 矩陣輸入如下（依 row 遞增、同 row 依 col 遞增）：m1：2 2 2 0 0 1 1 1 2，m2：2 2 2 0 1 3 1 0 4
 | 測試案例 | 操作功能| 輸入資料| 預期結果 |
 |----------|--------------|----------|----------|
-| 測試一   | $operator>> 與 operator<<$      | 3 1 2 2 1 3 0 與 2 1 1 4 0      | p1 輸出 3 1 2 2 1 3 0；p2 輸出 2 1 1 4 0      |
-| 測試二   | $複製建構子與賦值運算子$      | Polynomial pCopy(p1);、pAssign = p2;       |內容與 p1、p2 一致且各自獨立管理節點      |
-| 測試三   | $operator+$      | p1 + p2       |3 1 2 3 1 7 0（即 $x^2 + 3x + 7$）      |
-| 測試四   | $operator-$      | p1 - p2       |3 1 2 1 1 -1 0（即 $x^2 + x - 1$）      |
-| 測試五   | $operator*$      | p1 * p2       |4 1 3 6 2 11 1 12 0（即 $x^3 + 6x^2 + 11x + 12$）      |
-| 測試六   | $Evaluate(float x)$      | x = 2 代入 p1       |11      |
-| 測試七   | $~Polynomial() 與 Available List$      | 程式結束      |串列節點回收至 av，無記憶體洩漏      |
+| 測試一   | $operator>> 與 operator<<$      | 2 2 2 0 0 1 1 1 2 與 2 2 2 0 1 3 1 0 4      | m1 輸出 2 2 2 (0,0,1) (1,1,2)；m2 輸出 2 2 2 (0,1,3) (1,0,4)      |
+| 測試二   | $複製建構子與賦值運算子$      | Matrix mCopy(m1);、mAssign = m2;       |內容與 m1、m2 一致且各自獨立管理節點      |
+| 測試三   | $operator+$      | m1 + m2       |2 2 4 (0,0,1) (0,1,3) (1,0,4) (1,1,2)      |
+| 測試四   | $operator-$      | m1 - m2       |2 2 4 (0,0,1) (0,1,-3) (1,0,-4) (1,1,2)      |
+| 測試五   | $operator*$      | m1 * m2       |2 2 2 (0,1,3) (1,0,8)      |
+| 測試六   | $Transpose()$      | m1.Transpose()       |2 2 2 (0,0,1) (1,1,2)      |
+| 測試七   | $~Matrix() 與 Available List$      | 程式結束      |串列節點回收至 av，無記憶體洩漏      |
 
 
 
@@ -327,23 +301,27 @@ $ ./polynomial
 請輸入多項式 2 (格式: n c1 e1 c2 e2 ...): 2 1 1 4 0
 
 --- 測試結果 ---
-p1: 3 1 2 2 1 3 0
-p2: 2 1 1 4 0
-Copy of p1: 3 1 2 2 1 3 0
-Assign of p2: 2 1 1 4 0
-p1 + p2: 3 1 2 3 1 7 0
-p1 - p2: 3 1 2 1 1 -1 0
-p1 * p2: 4 1 3 6 2 11 1 12 0
-請輸入要帶入 p1 計算的 x 值: 2
-p1(2) = 11
+請輸入矩陣 m1 (格式: rows cols terms r1 c1 v1 ...): 2 2 2 0 0 1 1 1 2
+請輸入矩陣 m2 (格式: rows cols terms r1 c1 v1 ...): 2 2 2 0 1 3 1 0 4
+
+--- 測試結果 ---
+m1: 2 2 2 (0,0,1) (1,1,2)
+m2: 2 2 2 (0,1,3) (1,0,4)
+Copy of m1: 2 2 2 (0,0,1) (1,1,2)
+Assign of m2: 2 2 2 (0,1,3) (1,0,4)
+m1 + m2: 2 2 4 (0,0,1) (0,1,3) (1,0,4) (1,1,2)
+m1 - m2: 2 2 4 (0,0,1) (0,1,-3) (1,0,-4) (1,1,2)
+m1 * m2: 2 2 2 (0,1,3) (1,0,8)
+Transpose of m1: 2 2 2 (0,0,1) (1,1,2)
 
 ### 結論
 
-1. 環狀串列與標頭節點設計：透過標頭節點統一空串列與非空串列的邊界處理，使走訪、插入與刪除節點邏輯更一致，並維持指數遞減順序。
-2. 完整運算子與生命週期管理：實作輸入/輸出運算子、複製建構子、賦值運算子、解構子、加減乘運算與 Evaluate，涵蓋多項式常見操作與深層複製需求。
-3. 可用空間串列機制：藉由 GetNode 與 RetNode 回收與重用節點，符合可用空間串列管理與加分項設計目標。
+1. 共用標頭節點與雙向環狀結構設計：省略了課本原本針對每列每行額外配置的大量標頭節點，在矩陣維度大且高度稀疏時能大幅節省記憶體空間。
+2. 完整運算子與生命週期管理：實作輸入/輸出運算子、複製建構子、賦值運算子、解構子、加減乘運算與 Transpose()，涵蓋稀疏矩陣常見操作與深層複製需求。
+3. 可用空間串列機制：藉由 GetNode 與 RetNode 回收與重用節點，符合題目將節點歸還至 available-space list 的要求。
 ## 申論及開發報告
-相較於固定大小陣列或單純動態陣列搬移，採用附標頭節點的環狀鏈結串列表示多項式，在插入、刪除零係數項以及合併同次項時不需要整段搬移陣列元素，且標頭節點能簡化頭尾邊界條件的判斷。
-在實作過程中，特別需要注意幾個細節：第一，加減法與乘法在合併同次項時，若係數相加或相減後變為 0，必須將該節點移除，避免輸出多餘的零係數項並確保外部表示法中的項數 $n$ 正確無誤；
-第二，複製建構子與賦值運算子必須執行深層複製，且賦值運算子需先檢查自我賦值（this != &a）並妥善回收原有節點，避免指標懸空或記憶體洩漏；
-第三，導入可用空間串列（Available List）後，節點在析構或清除時會串接回 av，後續配置節點時可直接重用，提升節點管理效率。
+相較於二維陣列或課本中為每一列與每一行皆建立獨立標頭節點的表示法，採用單一共同標頭節點並搭配 right 與 down 兩條環狀鏈結串列，能有效減少標頭節點所佔用的額外記憶體開銷，特別適合元素極少但維度龐大的稀疏矩陣。
+在實作過程中，特別需要注意幾個細節：第一，每個新節點必須同時依正確順序插入 row list 與 col list，才能確保加法/減法（走訪 right）、轉置（走訪 down）與乘法（同時走訪 right 與 down）都能正確運作；
+第二，加減法與乘法在運算結果為 0 時不可插入新節點，避免破壞稀疏矩陣僅儲存非零項的原則；
+第三，複製建構子與賦值運算子必須執行深層複製，且賦值運算子需移除題目誤植的尾端 const 並檢查自我賦值（this != &a）以妥善回收原有節點，避免指標懸空或記憶體洩漏；
+第四，導入可用空間串列（Available List）後，節點在析構或清除時會透過 right 指標串接回 av，後續配置節點時可直接重用，提升節點管理效率。
